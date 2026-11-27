@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mismo lavanda del tema claro del aula: mientras carga la página no
+         hay un destello blanco ni negro. -->
+    <color name="lavanda">#F6F3FC</color>
+    <color name="bach">#220A63</color>
+    <color name="brahms">#CE0071</color>
+
+    <style name="Theme.MusiAula" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/lavanda</item>
+        <item name="colorPrimary">@color/bach</item>
+        <item name="colorAccent">@color/brahms</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

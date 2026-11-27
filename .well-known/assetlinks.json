@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "co.musicala.musiaula",
+      "sha256_cert_fingerprints": [
+        "C9:6B:CB:61:E3:8C:E3:F9:11:51:DB:B7:26:7C:96:72:8F:6C:EA:C5:EB:EE:C7:62:68:94:5B:80:A3:ED:8B:5D"
+      ]
+    }
+  }
+]

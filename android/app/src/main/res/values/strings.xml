@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MusiAula</string>
+    <string name="canal_pantalla">Compartir pantalla</string>
+    <string name="compartiendo_titulo">Compartiendo tu pantalla con la clase</string>
+    <string name="compartiendo_texto">Toca para volver al aula.</string>
+    <string name="dejar_de_compartir">Dejar de compartir</string>
+
+    <!-- ID de cliente WEB de Google del proyecto Firebase musiaula-virtual
+         (sale en google-services.json como client_type 3). Lo necesita
+         "Continuar con Google" dentro de la app. No es secreto. -->
+    <string name="web_client_id" translatable="false">693379433521-fis4d6kd409rnbl7h47uhn6f8plndd0v.apps.googleusercontent.com</string>
+</resources>

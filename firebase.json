@@ -13,8 +13,16 @@
       ".claude/**",
       ".vscode/**",
       ".firebase/**",
-      "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "android/**",
+      "biblioteca-cors.json",
+      ".gitignore",
+      ".idea/**",
+      "**/.DS_Store",
+      "prueba-app.html",
+      "**/*.apk",
+      "**/*.aab",
+      ".gitattributes"
     ],
     "headers": [
       {

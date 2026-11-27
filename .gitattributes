@@ -1,0 +1,4 @@
+# El script de Gradle para Mac/Linux debe conservar finales de línea LF.
+android/gradlew text eol=lf
+*.jar binary
+*.png binary

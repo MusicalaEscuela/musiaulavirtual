@@ -2,3 +2,16 @@
 .vscode/
 firebase-debug.log
 .firebase/
+
+# App Android: compilados, rutas locales y llaves de firma NUNCA al repo
+android/.gradle/
+android/.idea/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+*.jks
+*.keystore
+*.apk
+*.aab

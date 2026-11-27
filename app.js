@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import {
   getAuth, onAuthStateChanged, signOut,
-  GoogleAuthProvider, signInWithPopup, signInAnonymously,
+  GoogleAuthProvider, signInWithPopup, signInAnonymously, signInWithCredential,
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -569,6 +569,7 @@ async function pedirMedios({ video = true, audio = true, renegociar = true } = {
 /* --- Instrucciones según el navegador --- */
 
 function navegadorActual() {
+  if (window.MusiAulaApp?.esApp) return "app";
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/.test(ua));
   if (ios) return "ios";
@@ -581,6 +582,13 @@ function navegadorActual() {
 
 function pasosParaDesbloquear() {
   switch (navegadorActual()) {
+    case "app":
+      return [
+        "Toca el botón <strong>Abrir ajustes de la app</strong> (abajo).",
+        "Entra a <strong>Permisos</strong>.",
+        "Pon <strong>Cámara</strong> y <strong>Micrófono</strong> en <strong>Permitir</strong>.",
+        "Vuelve al aula y toca <strong>Intentar de nuevo</strong>."
+      ];
     case "ios":
       return [
         "Arriba, en la barra de la dirección, toca <strong>aA</strong> (o el ícono de la izquierda).",
@@ -716,9 +724,14 @@ function abrirGuiaMedios(tipo, quien = "") {
     resultado.innerHTML = `
       <p class="guide-warn">${escapeHtml(textoDeFallo(r.motivo, quiere.que))}</p>
       ${pasos}
+      ${r.motivo === "bloqueado" && window.MusiAulaApp?.esApp
+        ? `<button type="button" class="primary" data-ajustes>⚙️ Abrir ajustes de la app</button>` : ""}
       <button type="button" class="secondary" data-recargar>↻ Recargar la clase</button>
     `;
     resultado.querySelector("[data-recargar]").addEventListener("click", () => location.reload());
+    resultado.querySelector("[data-ajustes]")?.addEventListener("click", () => {
+      window.MusiAulaApp.enviar({ tipo: "abrirAjustes" });
+    });
     boton.disabled = false;
     boton.textContent = "Intentar de nuevo";
   });
@@ -1551,6 +1564,27 @@ function montarPipMovible() {
   });
 }
 
+function loginGoogleEnApp() {
+  const quitar = window.MusiAulaApp.escuchar(datos => {
+    if (typeof datos !== "string") return;
+    let m;
+    try { m = JSON.parse(datos); } catch { return; }
+    if (m.tipo === "tokenGoogle") {
+      quitar();
+      signInWithCredential(auth, GoogleAuthProvider.credential(m.idToken)).catch(authError);
+    } else if (m.tipo === "errorGoogle") {
+      quitar();
+      if (m.motivo === "cancelado") return;
+      toast(m.motivo === "sin-cuentas"
+        ? "No hay cuentas de Google en este equipo. Agrega una en los Ajustes de Android, o entra con tu correo y contraseña."
+        : m.motivo === "sin-configurar"
+          ? "El inicio con Google en la app aún no está listo. Por ahora entra con tu correo y contraseña."
+          : "No se pudo iniciar sesión con Google. Intenta de nuevo o entra con tu correo y contraseña.", 7000);
+    }
+  });
+  window.MusiAulaApp.enviar({ tipo: "loginGoogle" });
+}
+
 function setupAuthEvents() {
   dom.authEmail.addEventListener("change", () => {
     const nombre = nombreDelCorreo(dom.authEmail.value);
@@ -1558,6 +1592,9 @@ function setupAuthEvents() {
   });
 
   dom.googleLogin.addEventListener("click", () => {
+    // Dentro de la app Android, Google no permite su ventana de inicio de
+    // sesión (bloquea los WebView): lo hace Android y nos pasa el token.
+    if (window.MusiAulaApp?.esApp) { loginGoogleEnApp(); return; }
     signInWithPopup(auth, new GoogleAuthProvider()).catch(authError);
   });
 
@@ -2949,7 +2986,7 @@ async function toggleScreenShare() {
   const tabAudio = stream.getAudioTracks()[0];
   if (tabAudio) {
     startMusicMix(tabAudio);
-  } else if (appState.classMode === "danza") {
+  } else if (appState.classMode === "danza" && !window.MusiAulaApp?.esApp) {
     toast("Consejo: elige una PESTAÑA y marca «Compartir audio» para que suene la música.");
   }
 
@@ -3299,6 +3336,10 @@ async function toggleAudioOnlyShare() {
 
   if (screenStream) {
     toast("Ya estás compartiendo pantalla: detenla primero.");
+    return;
+  }
+  if (window.MusiAulaApp?.esApp) {
+    toast("En la app no se puede compartir solo el sonido de otra app. Para poner música usa Escenario → 🎵 Música: suena sincronizada en los dos lados.", 8000);
     return;
   }
   if (!puedeCompartirPantalla()) { explicarSinPantalla(); return; }
@@ -6553,9 +6594,9 @@ function linkify(value) {
 }
 
 let toastTimer = null;
-function toast(message) {
+function toast(message, ms = 3500) {
   clearTimeout(toastTimer);
   dom.toast.textContent = message;
   dom.toast.classList.add("show");
-  toastTimer = setTimeout(() => dom.toast.classList.remove("show"), 3500);
+  toastTimer = setTimeout(() => dom.toast.classList.remove("show"), ms);
 }
