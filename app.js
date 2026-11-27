@@ -769,7 +769,44 @@ document.addEventListener("pointerdown", () => {
 }, { passive: true });
 
 function puedeCompartirPantalla() {
-  return !!navigator.mediaDevices?.getDisplayMedia && !isMobileDevice();
+  return typeof navigator.mediaDevices?.getDisplayMedia === "function";
+}
+
+/* Cuando el equipo no puede compartir pantalla (tablets y celulares: ni
+   Android ni iPad lo permiten desde el navegador), el botón NO se esconde.
+   Escondido, la docente solo veía "menos botones" que los demás y no sabía
+   por qué. Visible, explica qué pasa y qué hacer en su lugar. */
+function explicarSinPantalla() {
+  document.getElementById("mediaGuide")?.remove();
+  const esDocente = appState.role === "docente";
+  const caja = document.createElement("div");
+  caja.id = "mediaGuide";
+  caja.className = "media-guide";
+  caja.setAttribute("role", "dialog");
+  caja.setAttribute("aria-modal", "true");
+  caja.innerHTML = `
+    <div class="media-guide-card">
+      <div class="guide-icon" aria-hidden="true">🖥️</div>
+      <h2>Este equipo no puede compartir pantalla</h2>
+      <p>Las tablets y los celulares no dejan que una página web comparta la pantalla (pasa igual con Zoom y Meet en el navegador). No es un error del aula.</p>
+      <ol class="guide-steps">
+        ${esDocente ? `<li><strong>Para mostrar un PDF, partitura, imagen o video:</strong> usa la pestaña <strong>Recursos</strong> y toca <strong>📺 Ver juntos</strong>. Sale en grande en las dos pantallas, y puedes señalar y dibujar encima.</li>` : ""}
+        <li><strong>Para compartir otra cosa</strong> (un programa, una página): entra a la clase desde un <strong>computador</strong>.</li>
+        ${esDocente ? `<li>O pídele al estudiante que comparta él, si está en computador: <strong>Aula → Ayudar al estudiante → 🖥️ Pedir pantalla</strong>.</li>` : ""}
+      </ol>
+      <div class="guide-actions">
+        ${esDocente ? `<button type="button" class="primary guide-big" data-ir-recursos>📚 Ir a Recursos</button>` : ""}
+        <button type="button" class="${esDocente ? "ghost" : "primary guide-big"}" data-cerrar>Entendido</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(caja);
+  caja.querySelector("[data-cerrar]").addEventListener("click", () => caja.remove());
+  caja.querySelector("[data-ir-recursos]")?.addEventListener("click", () => {
+    caja.remove();
+    activateTab("tab-recursos");
+    if (document.body.classList.contains("focus-mode")) dom.focusToolsBtn?.click();
+  });
 }
 
 /* --- Lo que ve el docente ---
@@ -1922,9 +1959,8 @@ function setupEvents() {
   });
 
   dom.shareScreen.addEventListener("click", toggleScreenShare);
-  // En celular y tablet el navegador no permite compartir pantalla: mejor no
-  // mostrar un botón que solo puede fallar.
-  if (!puedeCompartirPantalla()) dom.shareScreen.classList.add("hidden");
+  // El botón se ve siempre, también en tablet y celular: si el equipo no
+  // puede compartir, al tocarlo explica por qué y qué hacer en su lugar.
   dom.screenPaintBtn?.addEventListener("click", toggleMarcarPantalla);
   dom.shareAudioOnly.addEventListener("click", toggleAudioOnlyShare);
 
@@ -2882,6 +2918,7 @@ async function toggleScreenShare() {
     stopScreenShare();
     return;
   }
+  if (!puedeCompartirPantalla()) { explicarSinPantalla(); return; }
   despertarAudioParaMezcla(); // dentro del toque: ver startMusicMix
 
   let stream;
@@ -2898,8 +2935,10 @@ async function toggleScreenShare() {
       surfaceSwitching: "include",
       selfBrowserSurface: "exclude"
     });
-  } catch {
-    // El docente canceló el selector o el navegador no lo permite.
+  } catch (error) {
+    // Cancelar el selector es "NotAllowedError" y no merece aviso. Cualquier
+    // otra cosa es que el equipo no lo permite: se explica en vez de callar.
+    if (error?.name !== "NotAllowedError" && error?.name !== "AbortError") explicarSinPantalla();
     return;
   }
 
@@ -3262,6 +3301,7 @@ async function toggleAudioOnlyShare() {
     toast("Ya estás compartiendo pantalla: detenla primero.");
     return;
   }
+  if (!puedeCompartirPantalla()) { explicarSinPantalla(); return; }
   despertarAudioParaMezcla(); // dentro del toque: ver startMusicMix
 
   let stream;
@@ -3271,7 +3311,8 @@ async function toggleAudioOnlyShare() {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       selfBrowserSurface: "exclude"
     });
-  } catch {
+  } catch (error) {
+    if (error?.name !== "NotAllowedError" && error?.name !== "AbortError") explicarSinPantalla();
     return;
   }
 
