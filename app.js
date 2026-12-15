@@ -1681,7 +1681,7 @@ function bindDom() {
     "launchScale", "bpm", "toggleMetronome", "beatIndicator", "sendState",
     "stageArea", "stageNote", "btnStageNote", "btnStageSeq", "btnStageQuiz",
     "btnStagePulse", "btnStageCelebrate", "btnStageClear",
-    "btnStagePiano", "btnStageGuitar", "btnStageBass", "btnStageViolin", "btnStageDrums",
+    "btnStagePiano", "btnStageGuitar", "btnStageBass", "btnStageViolin", "btnStageDrums", "btnStageAccButtons", "btnStageAccKeys",
     "btnStageTuner", "btnStageBoard", "btnStageMusic", "fixedTools",
     "btnStageSimon", "btnStageEar", "btnStageMatch", "btnStageCountdown",
     "videoArea", "videoGrid", "remotePlaceholder", "localVideo",
@@ -1916,6 +1916,16 @@ function setupEvents() {
   dom.btnStageDrums.addEventListener("click", () => {
     launchStage({ kind: "instrument", instrument: "drums", title: "Batería 🥁" });
     toast("Batería en pantalla. ¡Toca los tambores!");
+  });
+
+  dom.btnStageAccButtons.addEventListener("click", () => {
+    launchStage({ kind: "instrument", instrument: "accButtons", title: "Acordeón de botones 🪗" });
+    toast("Acordeón de botones (Sol-Do-Fa) en pantalla. Cambia entre abrir y cerrar el fuelle.");
+  });
+
+  dom.btnStageAccKeys.addEventListener("click", () => {
+    launchStage({ kind: "instrument", instrument: "accKeys", title: "Acordeón de teclado 🪗" });
+    toast("Acordeón de teclado en pantalla, con bajos y acordes.");
   });
 
   dom.btnStageSimon.addEventListener("click", () => {
@@ -3761,6 +3771,7 @@ function emitPlay(playId, sound) {
 // Reproduce y resalta lo que tocó el OTRO participante.
 function applyRemotePlay(ev) {
   if (ev.sound?.drum) playDrum(ev.sound.drum);
+  else if (Array.isArray(ev.sound?.chord)) ev.sound.chord.forEach(m => playMidi(m, ev.sound.opts));
   else if (ev.sound?.midi != null) playMidi(ev.sound.midi, ev.sound.opts);
 
   // Si tengo el mismo instrumento en pantalla, ilumino el punto que tocó.
@@ -3773,6 +3784,7 @@ function applyRemotePlay(ev) {
 // Toca local + transmite a la sala en un solo paso.
 function playAndEmit(playId, sound, el) {
   if (sound.drum) playDrum(sound.drum);
+  else if (Array.isArray(sound.chord)) sound.chord.forEach(m => playMidi(m, sound.opts));
   else playMidi(sound.midi, sound.opts);
   flashEl(el);
   emitPlay(playId, sound);
@@ -4070,6 +4082,8 @@ function clearGameTimers() { gameTimers.forEach(clearTimeout); gameTimers = []; 
 function renderInstrumentStage(stage, isTeacher, closeButton) {
   if (stage.instrument === "piano") return renderPiano(stage, closeButton);
   if (stage.instrument === "drums") return renderDrums(stage, closeButton);
+  if (stage.instrument === "accButtons") return renderAccordionButtons(stage, closeButton);
+  if (stage.instrument === "accKeys") return renderAccordionKeys(stage, closeButton);
   return renderFretboard(stage, closeButton); // guitarra, bajo y violín
 }
 
@@ -4346,6 +4360,96 @@ function renderDrums(stage, closeButton) {
       playAndEmit(pad.dataset.playId, { drum: pad.dataset.drum }, pad);
     });
   });
+}
+
+/* ===== Acordeones =====
+   De botones: diatónico de tres hileras Sol-Do-Fa (el del vallenato). Cada
+   botón da una nota al abrir el fuelle y otra al cerrarlo, como el real.
+   De teclado: teclado vertical para la mano derecha y bajos Stradella
+   (bajo + acorde mayor) para la izquierda. */
+const SOLFEO = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
+const nombreMidi = m => SOLFEO[((m % 12) + 12) % 12];
+const ACC_OPTS = { type: "sawtooth", dur: 0.9, gain: 0.12 };
+
+// Hilera diatónica de 10 botones en Do; las demás se transponen.
+const HILERA_DO = {
+  cerrar: [55, 60, 64, 67, 72, 76, 79, 84, 88, 91],
+  abrir:  [59, 62, 65, 69, 71, 74, 77, 81, 83, 86]
+};
+const HILERAS_ACORDEON = [
+  { tono: "Fa", shift: -7 },  // hilera de adentro
+  { tono: "Do", shift: 0 },   // hilera del medio
+  { tono: "Sol", shift: -5 }  // hilera de afuera
+];
+
+let fuelleAbriendo = true;
+
+function renderAccordionButtons(stage, closeButton) {
+  const dir = fuelleAbriendo ? "abrir" : "cerrar";
+  dom.stageArea.innerHTML = `
+    ${closeButton}
+    <p class="label">${escapeHtml(stage.title || "Acordeón de botones")}</p>
+    <p class="hint">Acordeón Sol-Do-Fa. Cada botón cambia de nota según el fuelle. 🪗</p>
+    <div class="fuelle">
+      <button class="${fuelleAbriendo ? "primary" : "ghost"} tiny" data-fuelle="abrir">⟵ Abriendo ⟶</button>
+      <button class="${fuelleAbriendo ? "ghost" : "primary"} tiny" data-fuelle="cerrar">⟶ Cerrando ⟵</button>
+    </div>
+    <div class="acc-botones">
+      ${HILERAS_ACORDEON.map((h, r) => `
+        <div class="acc-hilera">
+          <span class="acc-tono">${h.tono}</span>
+          ${HILERA_DO[dir].map((m, i) => {
+            const midi = m + h.shift;
+            return `<button class="acc-boton fila-${r}" data-midi="${midi}" data-play-id="ab${r}-${i}-${dir}">${nombreMidi(midi)}</button>`;
+          }).join("")}
+        </div>
+      `).join("")}
+    </div>
+  `;
+  dom.stageArea.querySelectorAll("[data-fuelle]").forEach(b => b.addEventListener("click", () => {
+    fuelleAbriendo = b.dataset.fuelle === "abrir";
+    renderAccordionButtons(stage, closeButton);
+  }));
+  dom.stageArea.querySelectorAll(".acc-boton").forEach(b => b.addEventListener("pointerdown", () => {
+    playAndEmit(b.dataset.playId, { midi: Number(b.dataset.midi), opts: ACC_OPTS }, b);
+  }));
+}
+
+function renderAccordionKeys(stage, closeButton) {
+  // Dos octavas, de Fa3 a Mi5; las graves abajo, como se ve al tocarlo.
+  const teclas = [];
+  for (let m = 53; m <= 76; m++) teclas.push(m);
+  const negras = new Set([1, 3, 6, 8, 10]);
+  const bajos = ["Fa", "Do", "Sol", "Re", "La"].map(n => {
+    const base = 36 + SOLFEO.indexOf(n) + (SOLFEO.indexOf(n) > 7 ? -12 : 0);
+    return { n, bajo: base, acorde: [base + 12, base + 16, base + 19] };
+  });
+  dom.stageArea.innerHTML = `
+    ${closeButton}
+    <p class="label">${escapeHtml(stage.title || "Acordeón de teclado")}</p>
+    <p class="hint">Mano derecha: el teclado. Mano izquierda: bajo y acorde mayor. 🪗</p>
+    <div class="acc-teclado-wrap">
+      <div class="acc-teclado">
+        ${teclas.slice().reverse().map(m => negras.has(m % 12)
+          ? `<button class="acc-tecla negra" data-midi="${m}" data-play-id="ak${m}"></button>`
+          : `<button class="acc-tecla blanca" data-midi="${m}" data-play-id="ak${m}"><span>${nombreMidi(m)}</span></button>`).join("")}
+      </div>
+      <div class="acc-bajos">
+        ${bajos.map(b => `
+          <div class="acc-bajo-fila">
+            <button class="acc-boton bajo" data-midi="${b.bajo}" data-play-id="kb${b.n}">${b.n}</button>
+            <button class="acc-boton acorde" data-chord="${b.acorde.join(",")}" data-play-id="kc${b.n}">${b.n}M</button>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+  dom.stageArea.querySelectorAll(".acc-tecla, .acc-boton.bajo").forEach(t => t.addEventListener("pointerdown", () => {
+    playAndEmit(t.dataset.playId, { midi: Number(t.dataset.midi), opts: ACC_OPTS }, t);
+  }));
+  dom.stageArea.querySelectorAll(".acc-boton.acorde").forEach(t => t.addEventListener("pointerdown", () => {
+    playAndEmit(t.dataset.playId, { chord: t.dataset.chord.split(",").map(Number), opts: { ...ACC_OPTS, gain: 0.07 } }, t);
+  }));
 }
 
 /* ===== Simón dice (memoria de secuencia) ===== */
