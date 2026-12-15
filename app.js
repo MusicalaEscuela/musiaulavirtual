@@ -10,8 +10,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { loadBiblioteca } from "./biblioteca.js?v=4";
-import { isAuthorizedTeacher, sugerenciasDeCorreo, recordarCorreo } from "./docentes-hub.js?v=4";
-import { personalRoomFor, isAdminEmail } from "./sala.js?v=1";
+import { isAuthorizedTeacher, sugerenciasDeCorreo, recordarCorreo } from "./docentes-hub.js?v=5";
+import { listTeachers } from "./docentes-hub.js?v=5";
+import { personalRoomFor, isAdminEmail } from "./sala.js?v=2";
 import { estadoDeSala, textoCuando, proximaOcurrencia, ABRE_ANTES_MIN } from "./agenda-core.js?v=1";
 import { cargarApiYouTube, idDeYouTube, posicionEsperada } from "./reproductor.js?v=1";
 
@@ -246,6 +247,13 @@ async function setupPersonalRoom(email) {
     return;
   }
 
+  if (check.shared) {
+    // Cuenta del equipo: no tiene aula propia; se elige la del docente.
+    dom.personalRoomCard?.classList.add("hidden");
+    sugerirAulasDeDocentes();
+    return;
+  }
+
   recordarCorreo(email, check.data?.name);
   if (!dom.displayName.value && check.data?.name) dom.displayName.value = check.data.name;
 
@@ -265,6 +273,36 @@ async function setupPersonalRoom(email) {
 
 
 
+
+// Para la cuenta del equipo: el campo de sala sugiere el aula de cada docente.
+async function sugerirAulasDeDocentes() {
+  const input = dom.roomName;
+  if (!input) return;
+  input.placeholder = "Escribe tu nombre o tu correo y elige tu aula";
+  if (!input.dataset.compartida) input.value = "";
+  input.dataset.compartida = "1";
+  toast("Cuenta del equipo Musicala: elige en «Nombre de sala» el aula del docente que da la clase.");
+  try {
+    const docentes = await listTeachers();
+    let lista = document.getElementById("aulasDocentes");
+    if (!lista) {
+      lista = document.createElement("datalist");
+      lista.id = "aulasDocentes";
+      document.body.appendChild(lista);
+    }
+    lista.innerHTML = "";
+    docentes.filter(d => d.enabled !== false).forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = personalRoomFor(d.email, d);
+      opt.label = `${d.name || ""} · ${d.email}`;
+      opt.textContent = opt.label;
+      lista.appendChild(opt);
+    });
+    input.setAttribute("list", "aulasDocentes");
+  } catch (e) {
+    console.warn("No se pudo cargar la lista de docentes", e);
+  }
+}
 
 // Lista de a quién se le puede echar una mano. Solo la ve coordinación.
 function renderRemoteHelp() {

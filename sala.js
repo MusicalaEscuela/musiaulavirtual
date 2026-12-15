@@ -48,6 +48,15 @@ export const ADMIN_EMAILS = [
   "catalina.medina.leal@gmail.com"
 ];
 
+// Cuenta de docentes que queda abierta en los equipos de Musicala. Si un
+// docente no puede entrar a su correo, usa esta: entra como docente a
+// cualquier aula (la del profe que da la clase), con el mismo horario.
+export const SHARED_TEACHER_EMAIL = "imusicaladocente@gmail.com";
+
+export function isSharedTeacherEmail(email) {
+  return String(email || "").trim().toLowerCase() === SHARED_TEACHER_EMAIL;
+}
+
 export function isAdminEmail(email) {
   return ADMIN_EMAILS.includes(String(email || "").trim().toLowerCase());
 }
